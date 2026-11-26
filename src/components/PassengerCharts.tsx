@@ -15,6 +15,7 @@ import { gateFields } from '../constants/fields'
 import { chartPalettes } from '../theme'
 import type { PassengerNoticeItem } from '../types/passenger'
 import type { ThemeMode } from '../types/theme'
+import { getBarColorByCongestion } from '../utils/congestion'
 import { isHourlySlot } from '../utils/date'
 import { formatHour, formatPeople } from '../utils/format'
 
@@ -56,15 +57,16 @@ function PassengerCharts({
         count: toCount(gateSource[field.key]),
       }))
     : []
+  const gateMax = Math.max(...gateData.map((entry) => entry.count), 0)
 
   const totalSource = selectedItem ?? dayTotalItem
   const totalData = totalSource
     ? palette.totals.map((field) => ({
         name: field.name,
         count: toCount(totalSource[field.key as keyof PassengerNoticeItem]),
-        color: field.color,
       }))
     : []
+  const totalMax = Math.max(...totalData.map((entry) => entry.count), 0)
 
   const hourlyData = hourlyItems.map((item) => ({
     time: formatHour(item.atime),
@@ -130,7 +132,9 @@ function PassengerCharts({
 
       <section className="chart-panel" aria-label={gateTitle}>
         <h2>{gateTitle}</h2>
-        <p className="chart-note">개별 출입국장만 비교합니다. 합계 값은 아래(또는 옆) 차트에 따로 표시합니다.</p>
+        <p className="chart-note">
+          개별 출입국장만 비교합니다. 막대 색은 최대값 대비 비율로 초록(40% 미만)·노랑(40–70%)·빨강(70% 이상)입니다.
+        </p>
         <div className="chart-frame">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={gateData} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
@@ -149,7 +153,11 @@ function PassengerCharts({
                 width={88}
               />
               <Tooltip formatter={(value) => formatPeople(Number(value))} contentStyle={tooltipStyle} />
-              <Bar dataKey="count" name="예상 인원" fill={palette.gateBar} radius={[0, 6, 6, 0]} />
+              <Bar dataKey="count" name="예상 인원" radius={[0, 6, 6, 0]}>
+                {gateData.map((entry) => (
+                  <Cell key={entry.name} fill={getBarColorByCongestion(entry.count, gateMax)} />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -157,7 +165,9 @@ function PassengerCharts({
 
       <section className="chart-panel" aria-label={totalTitle}>
         <h2>{totalTitle}</h2>
-        <p className="chart-note">T1·T2 입국/출국 합계만 따로 모아 비교합니다.</p>
+        <p className="chart-note">
+          T1·T2 입국/출국 합계만 비교합니다. 막대 색은 최대값 대비 비율(초록/노랑/빨강)입니다.
+        </p>
         <div className="chart-frame chart-frame-total">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={totalData} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
@@ -172,7 +182,7 @@ function PassengerCharts({
               <Tooltip formatter={(value) => formatPeople(Number(value))} contentStyle={tooltipStyle} />
               <Bar dataKey="count" name="합계" radius={[6, 6, 0, 0]}>
                 {totalData.map((entry) => (
-                  <Cell key={entry.name} fill={entry.color} />
+                  <Cell key={entry.name} fill={getBarColorByCongestion(entry.count, totalMax)} />
                 ))}
               </Bar>
             </BarChart>
